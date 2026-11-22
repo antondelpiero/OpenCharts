@@ -31,11 +31,27 @@ interface AnalyzeResponse {
   data?: PairAnalysis[];
 }
 
+/**
+ * The stored analysis as a list of patterns. Older trading-auth rows wrap the
+ * whole entry once more (`{symbol, …, analysis: [...]}`): unwrap that. Anything
+ * else that is not a list counts as no patterns rather than breaking the chart.
+ */
+export function normaliseAnalysis(raw: unknown): PatternResult[] | null {
+  if (Array.isArray(raw)) return raw.filter((p): p is PatternResult => !!p && typeof p === "object");
+  if (raw && typeof raw === "object" && "analysis" in raw) return normaliseAnalysis((raw as { analysis: unknown }).analysis);
+  return null;
+}
+
+function normaliseEntries(data: unknown): PairAnalysis[] {
+  if (!Array.isArray(data)) return [];
+  return data.map((e: PairAnalysis) => ({ ...e, analysis: normaliseAnalysis(e.analysis) }));
+}
+
 export async function getPairAnalyses(pair: string, signal?: AbortSignal): Promise<PairAnalysis[]> {
   const res = await fetch(`/api/analyze/${encodeURIComponent(pair)}`, { signal });
   if (!res.ok) throw new Error(`GET /api/analyze/${pair} failed: HTTP ${res.status}`);
   const body = (await res.json()) as AnalyzeResponse;
-  return Array.isArray(body.data) ? body.data : [];
+  return normaliseEntries(body.data);
 }
 
 export interface AnalysisPagination {
@@ -73,7 +89,7 @@ export async function getPairAnalysisHistory(
   if (!res.ok) throw new Error(`GET /api/analyze/${pair} (history) failed: HTTP ${res.status}`);
   const body = (await res.json()) as AnalyzeResponse & { pagination?: AnalysisPagination };
   return {
-    entries: Array.isArray(body.data) ? body.data : [],
+    entries: normaliseEntries(body.data),
     pagination: body.pagination ?? { limit: HISTORY_PAGE_SIZE, offset, total: 0, hasMore: false },
     supported: body.pagination !== undefined,
   };

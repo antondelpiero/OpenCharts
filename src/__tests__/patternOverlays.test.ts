@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ANALYZER_FIB_LEVELS, fibonacciDrawing, fibonacciLevels, toUnixSeconds } from "../lib/pattern-overlays/fibonacci";
+import { normaliseAnalysis } from "../services/analysis";
 import { toExpiredOverlays, toOverlays } from "../lib/pattern-overlays";
 import type { PairAnalysis } from "../services/analysis";
 
@@ -179,5 +180,22 @@ describe("toExpiredOverlays", () => {
     const [live] = toOverlays([valid], "1d");
     expect(live!.expired).toBe(false);
     expect(live!.drawings[0]!.color).toBe("#2196F3");
+  });
+});
+
+describe("normaliseAnalysis", () => {
+  it("keeps a list of patterns", () => {
+    expect(normaliseAnalysis([{ a: 1 }, null, { b: 2 }])).toEqual([{ a: 1 }, { b: 2 }]);
+  });
+
+  it("unwraps an older trading-auth row that wraps the whole entry", () => {
+    const wrapped = { symbol: "BTCUSDT", patternFamily: "FIBONACCI", timeframe: "15m", expiresAt: "x", analysis: [{ a: 1 }] };
+    expect(normaliseAnalysis(wrapped)).toEqual([{ a: 1 }]);
+  });
+
+  it("treats anything else as no patterns", () => {
+    expect(normaliseAnalysis(null)).toBeNull();
+    expect(normaliseAnalysis("text")).toBeNull();
+    expect(normaliseAnalysis({ foo: 1 })).toBeNull();
   });
 });
