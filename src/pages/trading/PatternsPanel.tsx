@@ -92,8 +92,8 @@ export function PatternsPanel({
           </p>
         ) : patterns.length === 0 ? (
           <p className="p-3 text-xs text-muted-foreground leading-relaxed">
-            No valid analysis for {symbol} right now. Each analysis is valid for one bar of its
-            timeframe, so this list fills again after the next run.
+            No valid analysis for {symbol} right now. Analyses you run for {symbol} show up here
+            while they are valid (one bar of their timeframe).
           </p>
         ) : (
           groupByTimeframe(patterns, leadingTimeframe).map((group) => (

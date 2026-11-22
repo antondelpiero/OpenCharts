@@ -1,14 +1,15 @@
 /**
  * Read client for the trading backend's stored LLM analysis.
  *
- * trading-api `GET /api/analyze/{pair}`, used as it is: it returns every
- * completed, non-expired analysis for the pair, across all pattern families and
- * timeframes. This is the only module that knows the URL, so moving to
- * trading-auth later changes this file alone.
+ * `GET /api/analyze/{pair}` on trading-auth (via the dev server's `/api`
+ * proxy): the signed-in user's valid analyses for the pair, across all pattern
+ * families and timeframes. trading-api serves the same shape. This is the only
+ * module that knows the URL.
  *
  * Deliberately a plain fetch, not `services/api/request.ts`: that wrapper adds
  * this app's own auth token and refresh logic, which the trading backend does
- * not use.
+ * not use. Until the app signs users in, the dev proxy adds the bearer token
+ * (API_PROXY_TOKEN).
  */
 
 /** One raw pattern object as the LLM stored it. Fields vary by family. */

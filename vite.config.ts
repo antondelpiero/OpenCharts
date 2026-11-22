@@ -91,18 +91,34 @@ const config: UserConfig = {
 
 /**
  * Point the dev server's `/api` proxy at API_PROXY_TARGET from the active mode's
- * env file (.env.development: local trading-api; .env.staging: the deployed
- * one, via `npm run dev -- --mode staging`). Unset keeps the target above. Not a
- * VITE_ variable, so it never reaches the browser bundle.
+ * env file (e.g. .env.development: local trading-auth). Unset keeps the target
+ * above. API_PROXY_TOKEN, when set, is sent as `Authorization: Bearer <token>`
+ * on proxied requests that carry no Authorization header of their own (a
+ * stand-in until the app signs users in). Neither is a VITE_ variable, so they
+ * never reach the browser bundle.
  */
 export default defineConfig(({ mode }) => {
-  const target = loadEnv(mode, process.cwd(), "").API_PROXY_TARGET;
+  const env = loadEnv(mode, process.cwd(), "");
+  const target = env.API_PROXY_TARGET;
   if (!target) return config;
+  const token = env.API_PROXY_TOKEN;
   return {
     ...config,
     server: {
       ...config.server,
-      proxy: { ...config.server?.proxy, "/api": { target, changeOrigin: true } },
+      proxy: {
+        ...config.server?.proxy,
+        "/api": {
+          target,
+          changeOrigin: true,
+          configure: (proxy) => {
+            if (!token) return;
+            proxy.on("proxyReq", (proxyReq, req) => {
+              if (!req.headers.authorization) proxyReq.setHeader("Authorization", `Bearer ${token}`);
+            });
+          },
+        },
+      },
     },
   };
 });
