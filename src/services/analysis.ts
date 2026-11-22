@@ -48,6 +48,8 @@ export interface AnalysisPagination {
 export interface AnalysisHistoryPage {
   entries: PairAnalysis[];
   pagination: AnalysisPagination;
+  /** False when the backend ignores `includeExpired` (no `pagination` in the reply), e.g. trading-auth today. */
+  supported: boolean;
 }
 
 /** Page size for the analysis history (trading-api's default). */
@@ -73,5 +75,6 @@ export async function getPairAnalysisHistory(
   return {
     entries: Array.isArray(body.data) ? body.data : [],
     pagination: body.pagination ?? { limit: HISTORY_PAGE_SIZE, offset, total: 0, hasMore: false },
+    supported: body.pagination !== undefined,
   };
 }

@@ -32,6 +32,8 @@ export function usePatternHistory(symbol: string, isDark: boolean, enabled: bool
 
   return {
     expired,
+    /** The backend has no paginated history (known once the first page arrived). */
+    unsupported: query.data?.pages[0]?.supported === false,
     isLoading: query.isLoading,
     error: query.error,
     hasMore: query.hasNextPage,

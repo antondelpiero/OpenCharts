@@ -13,6 +13,8 @@ interface ExpiredSection {
   onOpenChange: (open: boolean) => void;
   loading: boolean;
   unavailable: boolean;
+  /** The backend offers no history of expired analyses. */
+  unsupported: boolean;
   hasMore: boolean;
   loadingMore: boolean;
   onLoadMore: () => void;
@@ -128,6 +130,10 @@ export function PatternsPanel({
                 <p className="px-3 pb-3 text-xs text-muted-foreground">Loading history…</p>
               ) : expired.unavailable ? (
                 <p className="px-3 pb-3 text-xs text-muted-foreground">History is not reachable right now.</p>
+              ) : expired.unsupported ? (
+                <p className="px-3 pb-3 text-xs text-muted-foreground">
+                  History isn&apos;t available from this backend yet.
+                </p>
               ) : expired.patterns.length === 0 && !expired.hasMore ? (
                 <p className="px-3 pb-3 text-xs text-muted-foreground">No expired analyses.</p>
               ) : (

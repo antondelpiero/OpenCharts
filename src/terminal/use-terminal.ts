@@ -82,6 +82,8 @@ export interface TerminalContextValue {
   setExpiredPatternsOpen: (open: boolean) => void;
   expiredPatternsLoading: boolean;
   expiredPatternsUnavailable: boolean;
+  /** The analysis backend offers no history of expired analyses. */
+  expiredPatternsUnsupported: boolean;
   expiredPatternsHasMore: boolean;
   expiredPatternsLoadingMore: boolean;
   loadMoreExpiredPatterns: () => void;

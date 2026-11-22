@@ -534,6 +534,7 @@ export function TerminalProvider({ children }: { children: ReactNode }) {
     setExpiredPatternsOpen,
     expiredPatternsLoading: history.isLoading,
     expiredPatternsUnavailable: history.error !== null,
+    expiredPatternsUnsupported: history.unsupported,
     expiredPatternsHasMore: history.hasMore,
     expiredPatternsLoadingMore: history.isLoadingMore,
     loadMoreExpiredPatterns: history.loadMore,
