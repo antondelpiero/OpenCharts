@@ -14,6 +14,9 @@ import {
 import { useChartDrawings } from "../hooks/useChartDrawings.ts";
 import { usePatternHistory } from "../hooks/usePatternHistory.ts";
 import { usePatternOverlays } from "../hooks/usePatternOverlays.ts";
+import { toBinancePair } from "../../examples/binance-adapter/binance-adapter";
+import { recommendationOverlay } from "../lib/pattern-overlays/recommendation";
+import type { Recommendation } from "../services/recommendations";
 import {
   getChartPreferencesFromStorage,
   updateChartPreferences,
@@ -356,19 +359,35 @@ export function TerminalProvider({ children }: { children: ReactNode }) {
       return next;
     });
   }, []);
+  // A recommendation the user put on the chart (from the recommendations
+  // panel); it belongs to one symbol, so switching symbol takes it off.
+  const [shownRecommendationState, showRecommendation] = useState<Recommendation | null>(null);
+  const shownRecommendation =
+    shownRecommendationState && shownRecommendationState.symbol === toBinancePair(selectedSymbol)
+      ? shownRecommendationState
+      : null;
+  const recommendationPattern = useMemo(
+    () => (shownRecommendation ? recommendationOverlay(shownRecommendation, { timeframe, lastBarSec, isDark }) : null),
+    [shownRecommendation, timeframe, lastBarSec, isDark],
+  );
+
   const hiddenPatternIds = useMemo<ReadonlySet<string>>(() => {
     const hidden = new Set<string>();
-    for (const p of [...allPatterns, ...expiredPatterns]) {
+    for (const p of [...allPatterns, ...expiredPatterns, ...(recommendationPattern ? [recommendationPattern] : [])]) {
       if (p.expired !== toggledPatternIds.has(p.id)) hidden.add(p.id);
     }
     return hidden;
-  }, [allPatterns, expiredPatterns, toggledPatternIds]);
-  // On the chart (legend, popup, drawings): the drawn timeframe's active
+  }, [allPatterns, expiredPatterns, recommendationPattern, toggledPatternIds]);
+  // On the chart (legend, popup, drawings): a shown recommendation alone, as
+  // it replaces every detected pattern; otherwise the drawn timeframe's active
   // patterns plus every expired one the user switched on, whatever its
   // timeframe (switching one on is an explicit request to see it).
   const chartPatterns = useMemo(
-    () => [...patterns, ...expiredPatterns.filter((p) => !hiddenPatternIds.has(p.id))],
-    [patterns, expiredPatterns, hiddenPatternIds],
+    () =>
+      recommendationPattern
+        ? [recommendationPattern]
+        : [...patterns, ...expiredPatterns.filter((p) => !hiddenPatternIds.has(p.id))],
+    [recommendationPattern, patterns, expiredPatterns, hiddenPatternIds],
   );
   const patternOverlays = useMemo(
     () => chartPatterns.filter((p) => !hiddenPatternIds.has(p.id)).flatMap((p) => p.drawings),
@@ -543,6 +562,8 @@ export function TerminalProvider({ children }: { children: ReactNode }) {
     patternsLoading,
     patternsUnavailable: patternsError !== null,
     patternOverlays,
+    shownRecommendation,
+    showRecommendation,
     hiddenPatternIds,
     togglePattern,
     addDrawing,
