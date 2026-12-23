@@ -8,7 +8,7 @@ export interface PatternLevel {
 
 /** One detected pattern, drawn as one or more read-only drawings. */
 export interface PatternOverlay {
-  /** Stable across refetches of the same analysis; new for a new analysis. */
+  /** Stable while the analysis' lineage continues, even when reconfirmed; new for a new lineage. */
   id: string;
   family: string;
   timeframe: string;
@@ -24,6 +24,10 @@ export interface PatternOverlay {
   patternState: string | null;
   /** ISO timestamp the analysis is valid until. */
   expiresAt: string;
+  /** ISO timestamp the lineage was first stored, when the backend says. */
+  firstDetectedAt?: string;
+  /** ISO timestamp the engine last confirmed it, when the backend says. */
+  lastConfirmedAt?: string;
   /** Past its validity (from the analysis history); drawn dimmed, hidden by default. */
   expired: boolean;
   /** Key prices for the info popup, top to bottom as a trader reads them. */

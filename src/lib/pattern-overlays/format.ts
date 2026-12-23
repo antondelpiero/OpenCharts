@@ -18,6 +18,11 @@ export function relativeTime(iso: string): string {
   return mins > 0 ? `in ${span}` : `${span} ago`;
 }
 
+/** Whether a later run confirmed the pattern again after it was first detected. */
+export function wasReconfirmed(p: { firstDetectedAt?: string; lastConfirmedAt?: string }): boolean {
+  return !!p.firstDetectedAt && !!p.lastConfirmedAt && Date.parse(p.lastConfirmedAt) > Date.parse(p.firstDetectedAt);
+}
+
 export function directionClass(direction: string | null): string {
   if (direction === "bullish") return "text-buy";
   if (direction === "bearish") return "text-sell";

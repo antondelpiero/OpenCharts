@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ChevronDown, ChevronRight, Eye, EyeOff } from "lucide-react";
 import type { PatternOverlay } from "../../lib/pattern-overlays";
-import { capitalize, directionClass, humanize, percent, relativeTime } from "../../lib/pattern-overlays/format";
+import { capitalize, directionClass, humanize, percent, relativeTime, wasReconfirmed } from "../../lib/pattern-overlays/format";
 import { groupByTimeframe, type TimeframeGroup } from "../../lib/pattern-overlays/group";
 import { cn } from "../../lib/utils.ts";
 import { PatternDetails } from "./PatternLegend.tsx";
@@ -222,6 +222,12 @@ function PatternRow({ pattern, hiddenIds, expanded, onExpand, onToggle }: RowPro
               · {pattern.expired ? "expired" : "expires"} {relativeTime(pattern.expiresAt)}
             </>
           </div>
+          {!pattern.expired && pattern.lastConfirmedAt && (
+            <div className="text-[10px] text-muted-foreground truncate">
+              Confirmed {relativeTime(pattern.lastConfirmedAt)}
+              {wasReconfirmed(pattern) && <> · since {new Date(pattern.firstDetectedAt!).toLocaleDateString()}</>}
+            </div>
+          )}
         </div>
         <button
           onClick={(e) => {

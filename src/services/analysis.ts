@@ -16,10 +16,19 @@
 export type PatternResult = Record<string, unknown>;
 
 export interface PairAnalysis {
+  /**
+   * Shared by consecutive runs that keep finding the same patterns; trading-auth
+   * keeps one entry per lineage and updates it in place. Absent on older backends.
+   */
+  lineageId?: string;
+  /** When the lineage was first stored for the user (trading-auth only). */
+  firstDetectedAt?: string;
+  /** When the engine last confirmed it (trading-auth only). */
+  lastConfirmedAt?: string;
   symbol: string;
   patternFamily: string;
   timeframe: string;
-  /** ISO timestamp; the analysis is valid until then. */
+  /** ISO timestamp; the analysis is valid until then. Changes when the lineage is reconfirmed. */
   expiresAt: string;
   /** Null when the stored result is empty. */
   analysis: PatternResult[] | null;
@@ -64,7 +73,7 @@ export interface AnalysisPagination {
 export interface AnalysisHistoryPage {
   entries: PairAnalysis[];
   pagination: AnalysisPagination;
-  /** False when the backend ignores `includeExpired` (no `pagination` in the reply), e.g. trading-auth today. */
+  /** False when the backend ignores `includeExpired` (no `pagination` in the reply). */
   supported: boolean;
 }
 
@@ -72,7 +81,7 @@ export interface AnalysisHistoryPage {
 export const HISTORY_PAGE_SIZE = 50;
 
 /**
- * Every completed analysis for the pair, valid and expired, newest first, one
+ * Every completed analysis for the pair, valid and expired, latest update first, one
  * page at a time (`GET /api/analyze/{pair}?includeExpired=true&limit&offset`).
  */
 export async function getPairAnalysisHistory(
