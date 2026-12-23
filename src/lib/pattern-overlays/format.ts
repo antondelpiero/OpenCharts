@@ -1,4 +1,4 @@
-/** Display formatting shared by the pattern legend, popup and panel. */
+/** Display formatting shared by the pattern legend, popup and panels. */
 
 export const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
 /** "AT_LEVEL" → "At level" */
@@ -8,6 +8,14 @@ export const percent = (c: number) => `${Math.round(c * 100)}%`;
 export function formatPrice(p: number): string {
   const digits = Math.abs(p) >= 100 ? 2 : Math.abs(p) >= 1 ? 4 : 6;
   return p.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+
+/** "in 7h" / "3h ago" relative to now. */
+export function relativeTime(iso: string): string {
+  const mins = Math.round((Date.parse(iso) - Date.now()) / 60_000);
+  const abs = Math.abs(mins);
+  const span = abs < 60 ? `${abs}m` : abs < 48 * 60 ? `${Math.round(abs / 60)}h` : `${Math.round(abs / 1440)}d`;
+  return mins > 0 ? `in ${span}` : `${span} ago`;
 }
 
 export function directionClass(direction: string | null): string {
