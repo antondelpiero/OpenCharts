@@ -57,6 +57,7 @@ import {
 import { ChartTemplatesMenu } from "./ChartTemplatesMenu.tsx";
 import { isHyperliquidMode } from "../../hyperliquid/ui/mode.ts";
 import { ReplayHUD } from "./ReplayHUD.tsx";
+import type { RightPanel } from "./rightPanel.ts";
 import { getPipDigits } from "./utils.ts";
 
 export interface ChartToolbarProps {
@@ -83,10 +84,8 @@ export interface ChartToolbarProps {
   onDrawingTool: (t: DrawingTool) => void;
   drawings: DrawingLine[];
   onClearDrawings: () => void;
-  rightPanel: string;
-  onRightPanel: (
-    p: "order" | "dom" | "watchlist" | "news" | "tv-analysis" | "patterns" | "recommendations",
-  ) => void;
+  rightPanel: RightPanel;
+  onRightPanel: (p: RightPanel) => void;
   showRightPanel: boolean;
   onToggleRightPanel: () => void;
   tick?: { bid: number; ask: number; timestamp: number };

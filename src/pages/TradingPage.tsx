@@ -16,6 +16,7 @@ import { RecommendationsPanel } from "./trading/RecommendationsPanel.tsx";
 import { PatternsPanel } from "./trading/PatternsPanel.tsx";
 import { MarketClosedBanner } from "./trading/MarketClosedBanner.tsx";
 import { OrderPanel } from "./trading/OrderPanel.tsx";
+import { savedRightPanel, saveRightPanel, type RightPanel } from "./trading/rightPanel.ts";
 import { ReplayScrubber } from "./trading/ReplayScrubber.tsx";
 import { WatchlistPanel } from "./trading/WatchlistPanel.tsx";
 
@@ -118,9 +119,11 @@ export function TradingPage() {
   const [bottomTab, setBottomTab] = useState<
     "positions" | "orders" | "history" | "journal" | "calendar" | "news"
   >("positions");
-  const [rightPanel, setRightPanel] = useState<
-    "order" | "dom" | "watchlist" | "news" | "tv-analysis" | "patterns" | "recommendations"
-  >("order");
+  const [rightPanel, setRightPanel] = useState<RightPanel>(savedRightPanel);
+  const pickRightPanel = useCallback((panel: RightPanel) => {
+    setRightPanel(panel);
+    saveRightPanel(panel);
+  }, []);
   const [showRightPanel, setShowRightPanel] = useState(true);
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
 
@@ -198,7 +201,7 @@ export function TradingPage() {
         drawings={drawings}
         onClearDrawings={clearDrawings}
         rightPanel={rightPanel}
-        onRightPanel={setRightPanel}
+        onRightPanel={pickRightPanel}
         showRightPanel={showRightPanel}
         onToggleRightPanel={() => setShowRightPanel((v) => !v)}
         tick={tick}
