@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 import type { IndicatorInstance, IndicatorType } from "../lib/indicators.ts";
+import type { Recommendation } from "../services/recommendations";
 import type { PatternOverlay } from "../lib/pattern-overlays/index.ts";
 import type { CreateJournalEntryInput, UpdateJournalEntryInput } from "../services/api/journal.ts";
 import type {
@@ -89,6 +90,9 @@ export interface TerminalContextValue {
   loadMoreExpiredPatterns: () => void;
   /** Detected patterns across every timeframe of the symbol (patterns panel). */
   allPatterns: PatternOverlay[];
+  /** The recommendation drawn on the chart instead of the detected patterns, if any. */
+  shownRecommendation: Recommendation | null;
+  showRecommendation: (rec: Recommendation | null) => void;
   /** Timeframe the patterns panel lists first (charted one, or last charted one with patterns). */
   leadingPatternTimeframe: string | null;
   /** Timeframe whose patterns are drawn: the charted one, or the larger one standing in for it. */

@@ -6,6 +6,7 @@ import {
   ArrowUpDown,
   ArrowUpRight,
   BarChart3,
+  BotMessageSquare,
   ChartArea,
   CalendarDays,
   ChevronDown,
@@ -83,7 +84,9 @@ export interface ChartToolbarProps {
   drawings: DrawingLine[];
   onClearDrawings: () => void;
   rightPanel: string;
-  onRightPanel: (p: "order" | "dom" | "watchlist" | "news" | "tv-analysis" | "patterns") => void;
+  onRightPanel: (
+    p: "order" | "dom" | "watchlist" | "news" | "tv-analysis" | "patterns" | "recommendations",
+  ) => void;
   showRightPanel: boolean;
   onToggleRightPanel: () => void;
   tick?: { bid: number; ask: number; timestamp: number };
@@ -402,6 +405,12 @@ export function ChartToolbar({
 
       {/* Right Panel Toggles */}
       <div className="hidden md:flex items-center gap-0.5">
+        <ToolButton
+          icon={BotMessageSquare}
+          tooltip="Recommendations"
+          active={showRightPanel && rightPanel === "recommendations"}
+          onClick={() => onRightPanel("recommendations")}
+        />
         <ToolButton
           icon={ChartArea}
           tooltip="Detected Patterns"

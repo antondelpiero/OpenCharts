@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ChevronDown, ChevronRight, Eye, EyeOff } from "lucide-react";
 import type { PatternOverlay } from "../../lib/pattern-overlays";
-import { capitalize, directionClass, humanize, percent } from "../../lib/pattern-overlays/format";
+import { capitalize, directionClass, humanize, percent, relativeTime, wasReconfirmed } from "../../lib/pattern-overlays/format";
 import { groupByTimeframe, type TimeframeGroup } from "../../lib/pattern-overlays/group";
 import { cn } from "../../lib/utils.ts";
 import { PatternDetails } from "./PatternLegend.tsx";
@@ -32,14 +32,6 @@ interface PatternsPanelProps {
   unavailable: boolean;
   onToggle: (id: string) => void;
   expired: ExpiredSection;
-}
-
-/** "in 7h" / "3h ago" relative to now. */
-function relativeTime(iso: string): string {
-  const mins = Math.round((Date.parse(iso) - Date.now()) / 60_000);
-  const abs = Math.abs(mins);
-  const span = abs < 60 ? `${abs}m` : abs < 48 * 60 ? `${Math.round(abs / 60)}h` : `${Math.round(abs / 1440)}d`;
-  return mins > 0 ? `in ${span}` : `${span} ago`;
 }
 
 /**
@@ -230,6 +222,12 @@ function PatternRow({ pattern, hiddenIds, expanded, onExpand, onToggle }: RowPro
               · {pattern.expired ? "expired" : "expires"} {relativeTime(pattern.expiresAt)}
             </>
           </div>
+          {!pattern.expired && pattern.lastConfirmedAt && (
+            <div className="text-[10px] text-muted-foreground truncate">
+              Confirmed {relativeTime(pattern.lastConfirmedAt)}
+              {wasReconfirmed(pattern) && <> · since {new Date(pattern.firstDetectedAt!).toLocaleDateString()}</>}
+            </div>
+          )}
         </div>
         <button
           onClick={(e) => {

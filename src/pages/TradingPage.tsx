@@ -12,6 +12,7 @@ import { ChartPanel } from "./trading/ChartPanel.tsx";
 import { ChartToolbar } from "./trading/ChartToolbar.tsx";
 import { REPLAY_ENABLED } from "./trading/constants.ts";
 import { DOMPanel } from "./trading/DOMPanel.tsx";
+import { RecommendationsPanel } from "./trading/RecommendationsPanel.tsx";
 import { PatternsPanel } from "./trading/PatternsPanel.tsx";
 import { MarketClosedBanner } from "./trading/MarketClosedBanner.tsx";
 import { OrderPanel } from "./trading/OrderPanel.tsx";
@@ -76,6 +77,8 @@ export function TradingPage() {
     patternsLoading,
     patternsUnavailable,
     patternOverlays,
+    shownRecommendation,
+    showRecommendation,
     hiddenPatternIds,
     togglePattern,
     addDrawing,
@@ -116,7 +119,7 @@ export function TradingPage() {
     "positions" | "orders" | "history" | "journal" | "calendar" | "news"
   >("positions");
   const [rightPanel, setRightPanel] = useState<
-    "order" | "dom" | "watchlist" | "news" | "tv-analysis" | "patterns"
+    "order" | "dom" | "watchlist" | "news" | "tv-analysis" | "patterns" | "recommendations"
   >("order");
   const [showRightPanel, setShowRightPanel] = useState(true);
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
@@ -334,6 +337,14 @@ export function TradingPage() {
               <div className="flex-1 overflow-y-auto p-2 space-y-2">
                 <MarketNewsFeed symbol={selectedSymbol} />
               </div>
+            )}
+            {rightPanel === "recommendations" && (
+              <RecommendationsPanel
+                symbol={selectedSymbol}
+                timeframe={timeframe}
+                shown={shownRecommendation}
+                onShow={showRecommendation}
+              />
             )}
             {rightPanel === "patterns" && (
               <PatternsPanel

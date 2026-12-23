@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { ANALYZER_FIB_LEVELS, fibonacciDrawing, fibonacciLevels, toUnixSeconds } from "../lib/pattern-overlays/fibonacci";
 import { normaliseAnalysis } from "../services/analysis";
-import { toExpiredOverlays, toOverlays } from "../lib/pattern-overlays";
+import { wasReconfirmed } from "../lib/pattern-overlays/format";
+import { hiddenPatterns, toExpiredOverlays, toOverlays } from "../lib/pattern-overlays";
 import type { PairAnalysis } from "../services/analysis";
 
 const sec = (iso: string) => Date.parse(iso) / 1000;
@@ -139,8 +140,8 @@ describe("toOverlays", () => {
       patternState: "AT_LEVEL",
     });
     expect(overlay!.levels.map((l) => l.label)[0]).toBe("Stop (1.0)");
-    expect(overlay!.id).toBe("FIBONACCI:1d:2026-11-19T00:30:57.057Z:0");
-    expect(overlay!.drawings[0]!.id).toBe("FIBONACCI:1d:2026-11-19T00:30:57.057Z:0:fib");
+    expect(overlay!.id).toBe("FIBONACCI:1d:2026-11-19T00:30:57.057Z:126.0");
+    expect(overlay!.drawings[0]!.id).toBe("FIBONACCI:1d:2026-11-19T00:30:57.057Z:126.0:fib");
     expect(toOverlays([entry()], "1d")[0]!.id).toBe(overlay!.id);
   });
 
@@ -180,6 +181,53 @@ describe("toExpiredOverlays", () => {
     const [live] = toOverlays([valid], "1d");
     expect(live!.expired).toBe(false);
     expect(live!.drawings[0]!.color).toBe("#2196F3");
+  });
+});
+
+describe("lineages", () => {
+  const now = Date.parse("2026-11-18T17:00:00Z");
+  const first = entry({ lineageId: "L1", firstDetectedAt: "2026-11-17T00:00:00Z", lastConfirmedAt: "2026-11-17T00:00:00Z" });
+  const again = { ...first, lastConfirmedAt: "2026-11-18T00:00:00Z", expiresAt: "2026-11-20T00:00:00Z" };
+  const ids = (e: PairAnalysis) => toOverlays([e], "1d").map((o) => o.id);
+
+  it("keeps ids when reconfirmed, also with the patterns reordered or pattern_id as a string", () => {
+    const other = { ...bullish, pattern_id: 127 };
+    const before = ids({ ...first, analysis: [bullish, other] });
+    expect(new Set(before).size).toBe(2);
+    expect(ids({ ...again, analysis: [other, { ...bullish, pattern_id: "126" }] }).sort()).toEqual(before.sort());
+    expect(ids({ ...again, lineageId: "L2" })).not.toEqual(ids(first));
+  });
+
+  it("gives patterns sharing a pattern_id distinct ids", () => {
+    expect(new Set(ids({ ...first, analysis: [bullish, bearish] })).size).toBe(2);
+  });
+
+  it("prefers the last confirmed run even when it expires earlier or found nothing", () => {
+    const newer = { ...again, lineageId: "L2", expiresAt: "2026-11-18T20:00:00Z" };
+    expect(toOverlays([newer, first], "1d").map((o) => o.expiresAt)).toEqual([newer.expiresAt]);
+    expect(toOverlays([{ ...newer, analysis: [] }, first], "1d")).toEqual([]);
+  });
+
+  it("lists a lineage repeated across history pages once, and not at all when it is valid again", () => {
+    const old = { ...first, expiresAt: "2026-11-18T01:00:00Z" };
+    expect(toExpiredOverlays([old, old], true, now)).toHaveLength(1);
+    expect(toExpiredOverlays([again, old], true, now)).toEqual([]);
+  });
+
+  it("keeps the user's show/hide choice when a pattern expires and is reconfirmed", () => {
+    const live = toOverlays([first], "1d");
+    const expired = live.map((o) => ({ ...o, expired: true }));
+    const id = live[0]!.id;
+    expect([hiddenPatterns(live, new Map()).has(id), hiddenPatterns(expired, new Map()).has(id)]).toEqual([false, true]);
+    for (const visible of [true, false]) {
+      const choices = new Map([[id, visible]]);
+      expect(hiddenPatterns(live, choices).has(id)).toBe(!visible);
+      expect(hiddenPatterns(expired, choices).has(id)).toBe(!visible);
+    }
+  });
+
+  it("counts as reconfirmed only when confirmed after first being stored", () => {
+    expect([first, again, entry()].map(wasReconfirmed)).toEqual([false, true, false]);
   });
 });
 

@@ -7,6 +7,7 @@ import {
   formatPrice,
   humanize,
   percent,
+  wasReconfirmed,
 } from "../../lib/pattern-overlays/format";
 import { cn } from "../../lib/utils.ts";
 
@@ -96,6 +97,8 @@ export function PatternDetails({ pattern }: { pattern: PatternOverlay }) {
   }
   if (pattern.confidence != null) rows.push(["Confidence", percent(pattern.confidence)]);
   if (pattern.patternState) rows.push(["State", humanize(pattern.patternState)]);
+  if (wasReconfirmed(pattern)) rows.push(["Detected since", new Date(pattern.firstDetectedAt!).toLocaleString()]);
+  if (pattern.lastConfirmedAt) rows.push(["Last confirmed", new Date(pattern.lastConfirmedAt).toLocaleString()]);
   rows.push([pattern.expired ? "Expired at" : "Valid until", new Date(pattern.expiresAt).toLocaleString()]);
 
   return (

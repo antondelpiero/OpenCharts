@@ -1,9 +1,9 @@
 import { TIMEFRAMES } from "../../pages/trading/constants";
 import type { PatternOverlay } from "./types";
 
-export interface TimeframeGroup {
+export interface TimeframeGroup<T extends { timeframe: string } = PatternOverlay> {
   timeframe: string;
-  patterns: PatternOverlay[];
+  patterns: T[];
 }
 
 /** Largest timeframe first, as a trader reads top-down; unknown ones last. */
@@ -24,11 +24,15 @@ export function overlayTimeframe(available: Iterable<string>, charted: string): 
 }
 
 /**
- * Group patterns by timeframe, largest first, with `leading` (the timeframe
- * the user is looking at) moved to the top when it has patterns.
+ * Group items (patterns, recommendations) by timeframe, largest first, with
+ * `leading` (the timeframe the user is looking at) moved to the top when it
+ * has items.
  */
-export function groupByTimeframe(patterns: PatternOverlay[], leading: string | null): TimeframeGroup[] {
-  const byTf = new Map<string, PatternOverlay[]>();
+export function groupByTimeframe<T extends { timeframe: string } = PatternOverlay>(
+  patterns: T[],
+  leading: string | null,
+): TimeframeGroup<T>[] {
+  const byTf = new Map<string, T[]>();
   for (const p of patterns) byTf.set(p.timeframe, [...(byTf.get(p.timeframe) ?? []), p]);
   return [...byTf.entries()]
     .map(([timeframe, items]) => ({ timeframe, patterns: items }))
