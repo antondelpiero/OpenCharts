@@ -67,6 +67,11 @@ describe("OrderPanel", () => {
     renderOrderPanel({ onConfirmOrder });
 
     await user.click(screen.getByRole("button", { name: "LIMIT" }));
+    // It shows the market price, as a value that can be edited.
+    const price = screen.getAllByRole("spinbutton").at(-3)!;
+    expect(price).not.toHaveValue(null);
+    await user.clear(price);
+    expect(price).toHaveValue(null);
     await user.click(screen.getByRole("button", { name: /Buy .* BTCUSD/i }));
 
     await waitFor(() => {

@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "../../lib/utils.ts";
+import { buyOrderType, sellOrderType } from "./orderDraft.ts";
 
 // ── Chart context menu (TradingView-style right-click menu) ──────────────────
 // Rendered by ChartPanel at the cursor position when the user right-clicks
@@ -65,16 +66,6 @@ function MenuItem({
 
 function Separator() {
   return <div className="my-1 border-t border-border" />;
-}
-
-/** A resting order below the ask buys cheaper (limit); above it is a breakout stop. */
-function buyOrderType(price: number, ask: number): "LIMIT" | "STOP" {
-  return price <= ask ? "LIMIT" : "STOP";
-}
-
-/** A resting order above the bid sells dearer (limit); below it is a breakdown stop. */
-function sellOrderType(price: number, bid: number): "LIMIT" | "STOP" {
-  return price >= bid ? "LIMIT" : "STOP";
 }
 
 function TradeSection({

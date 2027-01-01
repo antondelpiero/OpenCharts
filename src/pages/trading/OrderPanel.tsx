@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import {
   Minus,
   Plus,
@@ -14,6 +14,7 @@ import { usePlaceOrder } from "../../services/queries.ts";
 import {
   DEFAULT_LEVERAGE,
   leverageDetails,
+  orderTypeLabel,
   POSITIONS_ACCOUNT_ID,
   type PositionsOrderInput,
 } from "../../services/positionsAccount.ts";
@@ -24,6 +25,7 @@ import type { PlaceOrderInput } from "../../services/schemas.ts";
 import { toast } from "../../services/toast.ts";
 import { formatCurrency, formatNumber, cn } from "../../lib/utils.ts";
 
+import type { OrderDraft } from "./orderDraft.ts";
 import type { ConfirmOrderState } from "../../terminal/use-terminal.ts";
 import { isHyperliquidMode } from "../../hyperliquid/ui/mode.ts";
 
@@ -58,6 +60,9 @@ export interface OrderPanelProps {
   soundMuted?: boolean;
   onToggleMute?: () => void;
   onOrderSuccess?: () => void;
+  /** An order picked on the chart: fills in side, type and price once. */
+  draft?: OrderDraft | null;
+  onDraftUsed?: () => void;
 }
 
 /** The order ticket: the Hyperliquid variant when that adapter is installed, else the generic one. */
@@ -85,10 +90,12 @@ function GenericOrderPanel({
   soundMuted,
   onToggleMute,
   onOrderSuccess,
+  draft = null,
+  onDraftUsed,
 }: OrderPanelProps) {
   const isDemo = useAuthStore((s) => s.isDemo);
-  // Stored positions: market trades only, without stop loss or take profit, but with leverage.
-  const marketOnly = accountId === POSITIONS_ACCOUNT_ID;
+  // Stored positions: with leverage, but no stop loss or take profit yet.
+  const storedPositions = accountId === POSITIONS_ACCOUNT_ID;
   const [side, setSide] = useState<"BUY" | "SELL">("BUY");
   const [orderType, setOrderType] = useState<"MARKET" | "LIMIT" | "STOP">("MARKET");
   const [quantity, setQuantity] = useState(() => {
@@ -100,7 +107,8 @@ function GenericOrderPanel({
     }
     return "0.1";
   });
-  const [price, setPrice] = useState("");
+  // null follows the market price, until the field is clicked or filled in.
+  const [typedPrice, setPrice] = useState<string | null>(null);
   const [stopPrice, setStopPrice] = useState("");
   const [takeProfit, setTakeProfit] = useState("");
   const [stopLoss, setStopLoss] = useState("");
@@ -109,6 +117,37 @@ function GenericOrderPanel({
   const leverageValue = Number(leverage);
   const leverageValid =
     Number.isInteger(leverageValue) && leverageValue >= 1 && leverageValue <= maxLeverage;
+
+  // A price typed or filled in for one symbol means nothing on another.
+  const [pricedSymbol, setPricedSymbol] = useState(symbol);
+  if (pricedSymbol !== symbol) {
+    setPricedSymbol(symbol);
+    setPrice(null);
+    setStopPrice("");
+  }
+
+  // Size and leverage stay as they are. Adjusted during render, React's pattern
+  // for state derived from changing inputs.
+  const [usedDraft, setUsedDraft] = useState<OrderDraft | null>(null);
+  if (draft && draft !== usedDraft) {
+    setUsedDraft(draft);
+    setSide(draft.side);
+    setOrderType(draft.type);
+    (draft.type === "LIMIT" ? setPrice : setStopPrice)(String(draft.price));
+  }
+  // Used up, so reopening the ticket later does not bring it back.
+  useEffect(() => {
+    if (draft) onDraftUsed?.();
+  }, [draft, onDraftUsed]);
+
+  const marketPrice = side === "BUY" ? tick?.ask : tick?.bid;
+  const price = typedPrice ?? (marketPrice ? String(marketPrice) : "");
+  const expectedPrice =
+    orderType === "LIMIT"
+      ? parseFloat(price)
+      : orderType === "STOP"
+        ? parseFloat(stopPrice)
+        : marketPrice;
 
   const placeOrder = usePlaceOrder();
 
@@ -138,10 +177,15 @@ function GenericOrderPanel({
       orderType === "STOP" &&
       (!stopPrice || isNaN(parseFloat(stopPrice)) || parseFloat(stopPrice) <= 0)
     ) {
-      toast.warning("Missing Stop Price", "Stop orders require a valid stop price");
+      toast.warning(
+        storedPositions ? "Missing Trigger Price" : "Missing Stop Price",
+        storedPositions
+          ? "Trigger orders require a valid trigger price"
+          : "Stop orders require a valid stop price",
+      );
       return;
     }
-    if (marketOnly && !leverageValid) {
+    if (storedPositions && !leverageValid) {
       toast.warning("Invalid Leverage", `Leverage must be a whole number from 1 to ${maxLeverage}`);
       return;
     }
@@ -159,12 +203,12 @@ function GenericOrderPanel({
     if (orderType === "STOP" && stopPrice) input.stopPrice = parseFloat(stopPrice);
     if (takeProfit) input.takeProfit = parseFloat(takeProfit) || undefined;
     if (stopLoss) input.stopLoss = parseFloat(stopLoss) || undefined;
-    if (marketOnly) input.leverage = leverageValue;
+    if (storedPositions) input.leverage = leverageValue;
 
     const doSubmit = () =>
       placeOrder.mutateAsync(input, {
         onSuccess: () => {
-          toast.success("Order Sent", `${side} ${qty} ${symbol} (${effectiveType})`);
+          toast.success("Order Sent", `${side} ${qty} ${symbol} (${orderTypeLabel(effectiveType, accountId)})`);
           onOrderSuccess?.();
         },
         onError: (err: unknown) => {
@@ -206,7 +250,7 @@ function GenericOrderPanel({
         stopPrice: input.stopPrice,
         takeProfit: input.takeProfit,
         stopLoss: input.stopLoss,
-        ...(marketOnly ? { details: leverageDetails(side, qty, tick, leverageValue) } : {}),
+        ...(storedPositions ? { details: leverageDetails(qty, expectedPrice, leverageValue) } : {}),
         _submit: doSubmit,
       });
       return;
@@ -280,7 +324,7 @@ function GenericOrderPanel({
         </div>
 
         {/* Order Type */}
-        <div className={cn(marketOnly && "hidden")}>
+        <div>
           <label className="text-[10px] text-muted-foreground uppercase tracking-wider">
             Order Type
           </label>
@@ -296,7 +340,7 @@ function GenericOrderPanel({
                     : "hover:bg-secondary",
                 )}
               >
-                {t.replace("_", " ")}
+                {orderTypeLabel(t, accountId).replace("_", " ")}
               </button>
             ))}
           </div>
@@ -348,7 +392,7 @@ function GenericOrderPanel({
         </div>
 
         {/* Leverage */}
-        {marketOnly && (
+        {storedPositions && (
           <div data-testid="leverage">
             <label
               htmlFor="order-leverage"
@@ -383,7 +427,7 @@ function GenericOrderPanel({
             </div>
             {leverageValid && (
               <div className="bg-secondary rounded p-2 mt-2 text-[10px] space-y-1">
-                {leverageDetails(side, parseFloat(quantity) || 0, tick, leverageValue).map((d) => (
+                {leverageDetails(parseFloat(quantity) || 0, expectedPrice, leverageValue).map((d) => (
                   <div key={d.label} className="flex justify-between">
                     <span className="text-muted-foreground">{d.label}</span>
                     <span>{d.value}</span>
@@ -402,8 +446,9 @@ function GenericOrderPanel({
             <input
               type="number"
               value={price}
+              // Hold still while it is being edited.
+              onFocus={() => setPrice(price)}
               onChange={(e) => setPrice(e.target.value)}
-              placeholder={tick ? formatNumber(side === "BUY" ? tick.ask : tick.bid, 5) : ""}
               className="w-full mt-1 text-sm font-mono"
               step="0.00001"
             />
@@ -413,7 +458,7 @@ function GenericOrderPanel({
         {orderType === "STOP" && (
           <div>
             <label className="text-[10px] text-muted-foreground uppercase tracking-wider">
-              Stop Price
+              {storedPositions ? "Trigger Price" : "Stop Price"}
             </label>
             <input
               type="number"
@@ -426,7 +471,7 @@ function GenericOrderPanel({
         )}
 
         {/* TP / SL */}
-        <div className={cn("grid grid-cols-2 gap-2", marketOnly && "hidden")}>
+        <div className={cn("grid grid-cols-2 gap-2", storedPositions && "hidden")}>
           <div>
             <label className="text-[10px] text-muted-foreground uppercase tracking-wider">
               Take Profit
@@ -523,7 +568,7 @@ function GenericOrderPanel({
         })()}
 
         {/* Margin info */}
-        {symbolInfo && tick && !marketOnly && (
+        {symbolInfo && tick && !storedPositions && (
           <div className="bg-secondary rounded p-2 text-[10px] space-y-1">
             <div className="flex justify-between">
               <span className="text-muted-foreground">Contract Size</span>

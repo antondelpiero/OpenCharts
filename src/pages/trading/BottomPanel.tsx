@@ -7,6 +7,7 @@ import {
   useClosePosition,
   useCloseAllPositions,
   useClosedPositions,
+  useOrders,
   usePositions,
 } from "../../services/queries.ts";
 import type {
@@ -84,6 +85,7 @@ export function BottomPanel({
 }: BottomPanelProps) {
   const isDemo = useAuthStore((s) => s.isDemo);
   const positionsError = usePositions(accountId).error;
+  const ordersError = useOrders(accountId).error;
   const cancelOrder = useCancelOrder();
   const closePosition = useClosePosition();
   const closeAllPositions = useCloseAllPositions();
@@ -283,7 +285,12 @@ export function BottomPanel({
             onSelectSymbol={onSelectPositionSymbol}
           />
         )}
-        {tab === "orders" && (
+        {tab === "orders" && ordersError && (
+          <div role="alert" className="px-3 py-2 text-destructive text-xs">
+            Could not load orders: {ordersError.message}
+          </div>
+        )}
+        {tab === "orders" && !(ordersError && orders.length === 0) && (
           <OrdersTable
             orders={pendingOrders}
             onCancel={handleCancel}

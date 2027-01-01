@@ -1,7 +1,11 @@
 import { formatNumber, formatDate } from "../../lib/utils.ts";
+import { orderTypeLabel } from "../../services/positionsAccount.ts";
+import { LeverageBadge } from "./LeverageBadge.tsx";
 
 interface OrderRow {
   id: string;
+  accountId?: string;
+  leverage?: number;
   symbolName: string;
   side: "BUY" | "SELL" | string;
   type: string;
@@ -68,7 +72,9 @@ export function OrdersTable({
           >
             <td className="font-semibold">{o.symbolName}</td>
             <td className={o.side === "BUY" ? "text-buy" : "text-sell"}>{o.side}</td>
-            <td>{o.type}</td>
+            <td>
+              {orderTypeLabel(o.type, o.accountId)} {o.leverage ? <LeverageBadge leverage={o.leverage} /> : null}
+            </td>
             <td className="font-mono">{o.quantity}</td>
             <td className="font-mono">
               {o.price

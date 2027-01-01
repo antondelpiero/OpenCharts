@@ -14,14 +14,17 @@ export const DEFAULT_LEVERAGE = 10;
 /** An order for this account: the terminal's own, plus the leverage trading-auth stores. */
 export type PositionsOrderInput = PlaceOrderInput & { leverage?: number };
 
-/** What a market trade costs, for the ticket and the confirmation dialog. */
+/** This account calls a stop order a trigger order, so it isn't mistaken for a stop loss. */
+export const orderTypeLabel = (type: string, accountId: string | null | undefined): string =>
+  type === "STOP" && accountId === POSITIONS_ACCOUNT_ID ? "TRIGGER" : type;
+
+/** What a trade costs at the price it is expected to open at, for the ticket and the confirmation dialog. */
 export function leverageDetails(
-  side: "BUY" | "SELL",
   quantity: number,
-  tick: { bid: number; ask: number } | undefined,
+  price: number | undefined,
   leverage = DEFAULT_LEVERAGE,
 ): { label: string; value: string }[] {
-  const value = tick ? quantity * (side === "BUY" ? tick.ask : tick.bid) : undefined;
+  const value = price ? quantity * price : undefined;
   return [
     { label: "Leverage", value: `${leverage}x` },
     { label: "Position Value", value: value === undefined ? "--" : formatCurrency(value) },

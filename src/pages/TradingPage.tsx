@@ -18,6 +18,7 @@ import { PatternsPanel } from "./trading/PatternsPanel.tsx";
 import { MarketClosedBanner } from "./trading/MarketClosedBanner.tsx";
 import { OrderPanel } from "./trading/OrderPanel.tsx";
 import { savedRightPanel, saveRightPanel, type RightPanel } from "./trading/rightPanel.ts";
+import type { OrderDraft } from "./trading/orderDraft.ts";
 import { ReplayScrubber } from "./trading/ReplayScrubber.tsx";
 import { WatchlistPanel } from "./trading/WatchlistPanel.tsx";
 
@@ -114,8 +115,8 @@ export function TradingPage() {
     updateJournal,
     deleteJournal,
   } = useTerminal();
-  // Stored positions: no balance, and nothing but market trades to offer.
-  const marketOnly = activeAccountId === POSITIONS_ACCOUNT_ID;
+  // Stored positions: no balance, and no stop loss or take profit yet.
+  const storedPositions = activeAccountId === POSITIONS_ACCOUNT_ID;
 
   // ── Layout state ──
   const [showIndicatorMenu, setShowIndicatorMenu] = useState(false);
@@ -128,6 +129,14 @@ export function TradingPage() {
     saveRightPanel(panel);
   }, []);
   const [showRightPanel, setShowRightPanel] = useState(true);
+  const [orderDraft, setOrderDraft] = useState<OrderDraft | null>(null);
+  // Opens the ticket without making it the panel to start on next time.
+  const draftOrder = useCallback((draft: OrderDraft) => {
+    setOrderDraft(draft);
+    setRightPanel("order");
+    setShowRightPanel(true);
+  }, []);
+  const clearOrderDraft = useCallback(() => setOrderDraft(null), []);
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
 
   // ── Vertical resize: chart vs bottom panel ──
@@ -179,7 +188,7 @@ export function TradingPage() {
 
     <div className="flex flex-col h-full overflow-hidden">
       {/* ── Mobile Account Bar (small screens only) ────── */}
-      {!marketOnly && (
+      {!storedPositions && (
         <div className="md:hidden">
           <MobileAccountBar
             balance={account?.balance ?? 0}
@@ -262,14 +271,15 @@ export function TradingPage() {
               liveCandle={replayCandles ? undefined : liveCandle}
               pipDigits={pipDigits}
               symbolInfo={symbolInfo}
-              onModifyPosition={marketOnly ? undefined : handleChartModifyPosition}
+              onModifyPosition={storedPositions ? undefined : handleChartModifyPosition}
               replayTradeEvents={replayTradeEvents}
               isReplaying={isReplaying}
               activePlugins={activePlugins}
               onTogglePlugin={handleTogglePlugin}
               accountEquity={account?.equity ?? account?.balance ?? 0}
               accountId={activeAccountId}
-              onQuickOrder={marketOnly ? undefined : handleQuickOrder}
+              onQuickOrder={storedPositions ? undefined : handleQuickOrder}
+              onDraftOrder={storedPositions ? draftOrder : undefined}
               onClearDrawings={clearDrawings}
               onClearIndicators={handleClearIndicators}
             />
@@ -296,7 +306,7 @@ export function TradingPage() {
             positions={positions}
             orders={orders}
             accountId={activeAccountId}
-            onModifyPosition={marketOnly ? undefined : setModifyingPosition}
+            onModifyPosition={storedPositions ? undefined : setModifyingPosition}
             onModifyOrder={setModifyingOrder}
             onSelectPositionSymbol={setSelectedSymbol}
             onSelectOrderSymbol={setSelectedSymbol}
@@ -327,6 +337,8 @@ export function TradingPage() {
                 soundMuted={soundMuted}
                 onToggleMute={toggleSoundMute}
                 onOrderSuccess={onOrderSuccess}
+                draft={orderDraft}
+                onDraftUsed={clearOrderDraft}
               />
             )}
             {rightPanel === "dom" && <DOMPanel symbol={selectedSymbol} tick={tick} />}
@@ -431,7 +443,14 @@ export function TradingPage() {
                   ...(order as PlaceOrderInput),
                   accountId: activeAccountId!,
                   // The mobile ticket has no leverage choice: the default.
-                  ...(marketOnly ? { details: leverageDetails(order.side, order.quantity, tick) } : {}),
+                  ...(storedPositions ? { details: leverageDetails(
+                          order.quantity,
+                          order.type === "MARKET"
+                            ? order.side === "BUY"
+                              ? tick?.ask
+                              : tick?.bid
+                            : order.price,
+                        ) } : {}),
                   _submit: () =>
                     submitOrderDirect({
                       ...order,

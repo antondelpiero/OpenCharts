@@ -4,11 +4,13 @@ import { toast } from "../../services/toast";
 import { cn, formatNumber } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { X, SlidersHorizontal } from "lucide-react";
+import { orderTypeLabel, POSITIONS_ACCOUNT_ID } from "../../services/positionsAccount.ts";
 import { useInstrumentLabels } from "../../hooks/useInstrumentLabels.ts";
 
 interface OrderModifyDialogProps {
   order: {
     id: string;
+    accountId?: string;
     symbolName: string;
     side: string;
     type: string;
@@ -104,7 +106,7 @@ export function OrderModifyDialog({ order, onClose, onSaved, tick }: OrderModify
           >
             <h3 className="text-sm font-semibold flex items-center gap-2">
               <SlidersHorizontal className="h-4 w-4" />
-              Modify {order.side} {order.type} — {order.symbolName}
+              Modify {order.side} {orderTypeLabel(order.type, order.accountId)} — {order.symbolName}
             </h3>
             <button onClick={onClose} className="text-muted-foreground hover:text-foreground">
               <X className="h-4 w-4" />
@@ -137,7 +139,12 @@ export function OrderModifyDialog({ order, onClose, onSaved, tick }: OrderModify
                 min={isFutures ? "1" : "0.01"}
               />
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div
+              className={cn(
+                "grid grid-cols-2 gap-2",
+                order.accountId === POSITIONS_ACCOUNT_ID && "hidden",
+              )}
+            >
               <div>
                 <label className="text-[10px] text-muted-foreground uppercase tracking-wider">
                   Take Profit

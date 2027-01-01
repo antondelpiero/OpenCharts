@@ -1,6 +1,7 @@
 import { cn, formatCurrency, formatNumber } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { TrendingUp, TrendingDown } from "lucide-react";
+import { orderTypeLabel } from "../../services/positionsAccount.ts";
 import { useInstrumentLabels } from "../../hooks/useInstrumentLabels.ts";
 
 interface OrderConfirmDialogProps {
@@ -8,6 +9,7 @@ interface OrderConfirmDialogProps {
   onConfirm: () => void;
   onCancel: () => void;
   order: {
+    accountId?: string;
     symbol: string;
     side: "BUY" | "SELL";
     type: string;
@@ -110,7 +112,7 @@ export function OrderConfirmDialog({
               value={order.side}
               valueClass={order.side === "BUY" ? "text-buy" : "text-sell"}
             />
-            <Row label="Type" value={order.type} />
+            <Row label="Type" value={orderTypeLabel(order.type, order.accountId)} />
             <Row label="Volume" value={formatQty(order.quantity)} />
             {executionPrice && <Row label="Price" value={formatNumber(executionPrice, 5)} />}
             {order.takeProfit && (

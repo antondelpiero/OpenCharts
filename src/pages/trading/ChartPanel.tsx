@@ -41,6 +41,7 @@ import { SessionHighlighting } from "../../lib/chart-plugins/session-highlightin
 import { TooltipPrimitive } from "../../lib/chart-plugins/tooltip/tooltip.ts";
 import type { IndicatorInstance } from "../../lib/indicators.ts";
 import { cn } from "../../lib/utils.ts";
+import { orderTypeLabel } from "../../services/positionsAccount.ts";
 import { api } from "../../services/api.ts";
 import { queryKeys } from "../../services/queries.ts";
 import type { Candle, Order, Position, Symbol } from "../../services/schemas.ts";
@@ -58,6 +59,8 @@ import { useOverlayLayer } from "./useOverlayLayer.ts";
 import { PatternInfoPopup, PatternLegend } from "./PatternLegend.tsx";
 import type { PatternOverlay } from "../../lib/pattern-overlays/index.ts";
 import { ChartContextMenu } from "./ChartContextMenu.tsx";
+import { ChartOrderButton } from "./ChartOrderButton.tsx";
+import type { OrderDraft } from "./orderDraft.ts";
 import { IndicatorEditPopup, IndicatorLegend } from "./IndicatorLegend.tsx";
 import { ChartSettingsDialog } from "./ChartSettingsDialog.tsx";
 import {
@@ -279,6 +282,8 @@ export interface ChartPanelProps {
   accountId?: string | null;
   /** Context-menu quick order at the clicked price (opens the confirm dialog). */
   onQuickOrder?: (side: "BUY" | "SELL", type: "LIMIT" | "STOP", price: number) => void;
+  /** Shows a "+" beside the price axis; called with the order picked there. */
+  onDraftOrder?: (draft: OrderDraft) => void;
   /** Context-menu "Remove N drawings". */
   onClearDrawings?: () => void;
   /** Context-menu "Remove N indicators". */
@@ -805,21 +810,18 @@ function addOrderOverlay(
   orderColor: string,
   out: IPriceLine[],
 ): void {
-  if (
-    ord.symbolName !== symbol ||
-    ord.status !== "PENDING" ||
-    !Number.isFinite(ord.price as number)
-  ) {
+  const price = ord.price ?? ord.stopPrice;
+  if (ord.symbolName !== symbol || ord.status !== "PENDING" || price == null || !Number.isFinite(price)) {
     return;
   }
   out.push(
     series.createPriceLine({
-      price: ord.price as number,
+      price,
       color: orderColor,
       lineWidth: 1,
       lineStyle: LineStyle.Dashed,
       axisLabelVisible: true,
-      title: `[P] ${ord.side} ${ord.type} ${ord.quantity}`,
+      title: `[P] ${ord.side} ${orderTypeLabel(ord.type, ord.accountId)} ${ord.quantity}`,
     }),
   );
 }
@@ -1134,6 +1136,7 @@ export function ChartPanel({
   accountEquity = 0,
   accountId,
   onQuickOrder,
+  onDraftOrder,
   onClearDrawings,
   onClearIndicators,
   isReplaying = false,
@@ -2218,6 +2221,20 @@ export function ChartPanel({
 
       {/* Chart container — cursor is managed imperatively by DrawingToolsManager */}
       <div ref={containerRef} className="w-full h-full" onContextMenu={handleChartContextMenu} />
+
+      {onDraftOrder && tick && drawingTool === "none" && (
+        <ChartOrderButton
+          key={selectedSymbol}
+          containerRef={containerRef}
+          chartRef={chartRef}
+          seriesRef={candleSeriesRef}
+          symbol={selectedSymbol}
+          accountId={accountId}
+          tick={tick}
+          pipDigits={pipDigits}
+          onPick={onDraftOrder}
+        />
+      )}
 
       <PatternLegend
         patterns={patterns}

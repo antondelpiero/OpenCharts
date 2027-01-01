@@ -2,6 +2,7 @@ import { useState } from "react";
 import { toast } from "../../services/toast.ts";
 import { X, Scissors } from "lucide-react";
 import { formatNumber, formatCurrency, formatDate, cn, pnlClass } from "../../lib/utils.ts";
+import { LeverageBadge } from "./LeverageBadge.tsx";
 
 interface PositionRow {
   id: string;
@@ -132,9 +133,7 @@ export function PositionsTable({
                 {p.leverage ? (
                   <>
                     {" "}
-                    <span className="inline-block rounded-sm border border-muted-foreground/60 px-1 font-mono text-[10px] lowercase leading-4">
-                      {p.leverage}x
-                    </span>
+                    <LeverageBadge leverage={p.leverage} />
                   </>
                 ) : null}
               </td>
