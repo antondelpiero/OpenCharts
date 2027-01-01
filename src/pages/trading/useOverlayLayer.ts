@@ -46,7 +46,7 @@ export function useOverlayLayer({
   onClick,
   clickable,
 }: OverlayLayerOptions): void {
-  const primitiveRef = useRef<DrawingsPrimitive | null>(null);
+  const layerRef = useRef<{ chart: IChartApi; primitive: DrawingsPrimitive } | null>(null);
   const latest = useRef({ drawings, timeframe, onClick, clickable });
   useEffect(() => {
     latest.current = { drawings, timeframe, onClick, clickable };
@@ -60,7 +60,7 @@ export function useOverlayLayer({
     series.attachPrimitive(primitive);
     primitive.setIntervalSec(intervalSecOf(latest.current.timeframe));
     primitive.setDrawings(latest.current.drawings);
-    primitiveRef.current = primitive;
+    layerRef.current = { chart, primitive };
 
     const handleClick = (param: MouseEventParams<Time>) => {
       const { drawings: current, timeframe: tf, onClick: report, clickable: canClick } = latest.current;
@@ -75,23 +75,27 @@ export function useOverlayLayer({
     chart.subscribeClick(handleClick);
 
     return () => {
-      primitiveRef.current = null;
-      try {
-        chart.unsubscribeClick(handleClick);
-        series.detachPrimitive(primitive);
-      } catch {
-        // The chart (and its series) was already removed by ChartPanel's cleanup.
-      }
+      layerRef.current = null;
+      // Already removed by ChartPanel's cleanup: touching it would schedule a redraw that throws.
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- the value at cleanup time is the point
+      if (chartRef.current !== chart) return;
+      chart.unsubscribeClick(handleClick);
+      series.detachPrimitive(primitive);
     };
   }, [chartRef, candleSeriesRef, chartEpoch]);
 
+  // When the chart was replaced in this same commit (a symbol switch), the layer
+  // still belongs to the removed one. Skip it: the effect above reruns for the
+  // new chart and starts from the latest drawings and timeframe.
   useEffect(() => {
-    primitiveRef.current?.setDrawings(drawings);
-  }, [drawings]);
+    const layer = layerRef.current;
+    if (layer && layer.chart === chartRef.current) layer.primitive.setDrawings(drawings);
+  }, [chartRef, drawings]);
 
   useEffect(() => {
-    primitiveRef.current?.setIntervalSec(intervalSecOf(timeframe));
-  }, [timeframe]);
+    const layer = layerRef.current;
+    if (layer && layer.chart === chartRef.current) layer.primitive.setIntervalSec(intervalSecOf(timeframe));
+  }, [chartRef, timeframe]);
 
   // Widen the right margin while something is projected into the future (e.g.
   // Elliott target zones 5–15 bars out), and give the chart its own margin
