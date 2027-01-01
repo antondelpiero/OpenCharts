@@ -7,6 +7,7 @@ import {
   useClosePosition,
   useCloseAllPositions,
   useClosedPositions,
+  usePositions,
 } from "../../services/queries.ts";
 import type {
   JournalEntry,
@@ -82,6 +83,7 @@ export function BottomPanel({
   isFeedConnected = true,
 }: BottomPanelProps) {
   const isDemo = useAuthStore((s) => s.isDemo);
+  const positionsError = usePositions(accountId).error;
   const cancelOrder = useCancelOrder();
   const closePosition = useClosePosition();
   const closeAllPositions = useCloseAllPositions();
@@ -267,7 +269,12 @@ export function BottomPanel({
 
       {/* Content */}
       <div className="flex-1 overflow-auto">
-        {tab === "positions" && (
+        {tab === "positions" && positionsError && (
+          <div role="alert" className="px-3 py-2 text-destructive text-xs">
+            Could not load positions: {positionsError.message}
+          </div>
+        )}
+        {tab === "positions" && !(positionsError && positions.length === 0) && (
           <PositionsTable
             positions={openPositions}
             onClose={handleClosePosition}
@@ -320,7 +327,7 @@ export function BottomPanel({
 // ── Trade History Table ──────────────────────────────────────
 function TradeHistoryTable({ accountId }: { accountId: string | null }) {
   const [page, setPage] = useState(1);
-  const { data: closedData, isLoading } = useClosedPositions(accountId, page);
+  const { data: closedData, isLoading, error } = useClosedPositions(accountId, page);
   const trades: ClosedWithPlatformFee[] = closedData?.data || [];
   const showPlatformFee = trades.some((t) => t.platformFee !== undefined);
   const totalPages = closedData?.totalPages || 1;
@@ -345,6 +352,12 @@ function TradeHistoryTable({ accountId }: { accountId: string | null }) {
     return (
       <div className="flex items-center justify-center h-full text-muted-foreground text-xs">
         Loading...
+      </div>
+    );
+  if (error && !closedData)
+    return (
+      <div role="alert" className="px-3 py-2 text-destructive text-xs">
+        Could not load trade history: {error.message}
       </div>
     );
   if (trades.length === 0)

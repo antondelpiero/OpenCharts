@@ -11,6 +11,12 @@ import {
 } from "lucide-react";
 import { useAuthStore } from "../../services/store.tsx";
 import { usePlaceOrder } from "../../services/queries.ts";
+import {
+  DEFAULT_LEVERAGE,
+  leverageDetails,
+  POSITIONS_ACCOUNT_ID,
+  type PositionsOrderInput,
+} from "../../services/positionsAccount.ts";
 import { readTraderPrefs } from "../../hooks/useTraderPreferences.ts";
 import { Button } from "../../components/ui/button.tsx";
 import { DisconnectedTradingBanner } from "../../components/ConnectionIndicator.tsx";
@@ -39,6 +45,7 @@ export interface OrderPanelProps {
     contractSize?: number;
     marginPercent?: number;
     commission?: number;
+    maxLeverage?: number;
     [k: string]: unknown;
   };
   tick?: { bid: number; ask: number; timestamp: number };
@@ -80,6 +87,8 @@ function GenericOrderPanel({
   onOrderSuccess,
 }: OrderPanelProps) {
   const isDemo = useAuthStore((s) => s.isDemo);
+  // Stored positions: market trades only, without stop loss or take profit, but with leverage.
+  const marketOnly = accountId === POSITIONS_ACCOUNT_ID;
   const [side, setSide] = useState<"BUY" | "SELL">("BUY");
   const [orderType, setOrderType] = useState<"MARKET" | "LIMIT" | "STOP">("MARKET");
   const [quantity, setQuantity] = useState(() => {
@@ -95,6 +104,11 @@ function GenericOrderPanel({
   const [stopPrice, setStopPrice] = useState("");
   const [takeProfit, setTakeProfit] = useState("");
   const [stopLoss, setStopLoss] = useState("");
+  const [leverage, setLeverage] = useState(String(DEFAULT_LEVERAGE));
+  const maxLeverage = symbolInfo?.maxLeverage ?? 100;
+  const leverageValue = Number(leverage);
+  const leverageValid =
+    Number.isInteger(leverageValue) && leverageValue >= 1 && leverageValue <= maxLeverage;
 
   const placeOrder = usePlaceOrder();
 
@@ -127,9 +141,13 @@ function GenericOrderPanel({
       toast.warning("Missing Stop Price", "Stop orders require a valid stop price");
       return;
     }
+    if (marketOnly && !leverageValid) {
+      toast.warning("Invalid Leverage", `Leverage must be a whole number from 1 to ${maxLeverage}`);
+      return;
+    }
     const effectiveType = orderType;
 
-    const input: PlaceOrderInput = {
+    const input: PositionsOrderInput = {
       accountId,
       symbol,
       side,
@@ -141,6 +159,7 @@ function GenericOrderPanel({
     if (orderType === "STOP" && stopPrice) input.stopPrice = parseFloat(stopPrice);
     if (takeProfit) input.takeProfit = parseFloat(takeProfit) || undefined;
     if (stopLoss) input.stopLoss = parseFloat(stopLoss) || undefined;
+    if (marketOnly) input.leverage = leverageValue;
 
     const doSubmit = () =>
       placeOrder.mutateAsync(input, {
@@ -187,6 +206,7 @@ function GenericOrderPanel({
         stopPrice: input.stopPrice,
         takeProfit: input.takeProfit,
         stopLoss: input.stopLoss,
+        ...(marketOnly ? { details: leverageDetails(side, qty, tick, leverageValue) } : {}),
         _submit: doSubmit,
       });
       return;
@@ -198,6 +218,7 @@ function GenericOrderPanel({
   };
 
   const quickQty = [0.01, 0.05, 0.1, 0.5, 1.0];
+  const quickLeverage = [1, 5, 10, 25, 50, 100].filter((n) => n <= maxLeverage);
 
   return (
     <div className="flex flex-col h-full" data-testid="order-form">
@@ -259,7 +280,7 @@ function GenericOrderPanel({
         </div>
 
         {/* Order Type */}
-        <div>
+        <div className={cn(marketOnly && "hidden")}>
           <label className="text-[10px] text-muted-foreground uppercase tracking-wider">
             Order Type
           </label>
@@ -326,6 +347,53 @@ function GenericOrderPanel({
           </div>
         </div>
 
+        {/* Leverage */}
+        {marketOnly && (
+          <div data-testid="leverage">
+            <label
+              htmlFor="order-leverage"
+              className="text-[10px] text-muted-foreground uppercase tracking-wider"
+            >
+              Leverage (max {maxLeverage}x)
+            </label>
+            <input
+              id="order-leverage"
+              type="number"
+              value={leverage}
+              onChange={(e) => setLeverage(e.target.value)}
+              className="w-full mt-1 text-center text-sm font-mono"
+              step="1"
+              min="1"
+              max={maxLeverage}
+              aria-invalid={!leverageValid}
+            />
+            <div className="flex gap-1 mt-1">
+              {quickLeverage.map((n) => (
+                <button
+                  key={n}
+                  onClick={() => setLeverage(String(n))}
+                  className={cn(
+                    "flex-1 text-[10px] py-0.5 rounded border border-border",
+                    leverageValue === n ? "bg-secondary" : "hover:bg-secondary/50",
+                  )}
+                >
+                  {n}x
+                </button>
+              ))}
+            </div>
+            {leverageValid && (
+              <div className="bg-secondary rounded p-2 mt-2 text-[10px] space-y-1">
+                {leverageDetails(side, parseFloat(quantity) || 0, tick, leverageValue).map((d) => (
+                  <div key={d.label} className="flex justify-between">
+                    <span className="text-muted-foreground">{d.label}</span>
+                    <span>{d.value}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         {orderType === "LIMIT" && (
           <div>
             <label className="text-[10px] text-muted-foreground uppercase tracking-wider">
@@ -358,7 +426,7 @@ function GenericOrderPanel({
         )}
 
         {/* TP / SL */}
-        <div className="grid grid-cols-2 gap-2">
+        <div className={cn("grid grid-cols-2 gap-2", marketOnly && "hidden")}>
           <div>
             <label className="text-[10px] text-muted-foreground uppercase tracking-wider">
               Take Profit
@@ -455,7 +523,7 @@ function GenericOrderPanel({
         })()}
 
         {/* Margin info */}
-        {symbolInfo && tick && (
+        {symbolInfo && tick && !marketOnly && (
           <div className="bg-secondary rounded p-2 text-[10px] space-y-1">
             <div className="flex justify-between">
               <span className="text-muted-foreground">Contract Size</span>

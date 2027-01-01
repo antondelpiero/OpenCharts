@@ -5,6 +5,7 @@ import { TradingViewTechnicalAnalysis } from "../components/TradingViewWidgets.t
 import { safeStorage } from "../lib/safe-storage.ts";
 import type { PlaceOrderInput } from "../services/schemas.ts";
 import { updateChartPreferences } from "../hooks/useChartPreferences.ts";
+import { leverageDetails, POSITIONS_ACCOUNT_ID } from "../services/positionsAccount.ts";
 import { useTradingStore } from "../services/store.tsx";
 import { useTerminal } from "../terminal/use-terminal.ts";
 import { BottomPanel } from "./trading/BottomPanel.tsx";
@@ -113,6 +114,8 @@ export function TradingPage() {
     updateJournal,
     deleteJournal,
   } = useTerminal();
+  // Stored positions: no balance, and nothing but market trades to offer.
+  const marketOnly = activeAccountId === POSITIONS_ACCOUNT_ID;
 
   // ── Layout state ──
   const [showIndicatorMenu, setShowIndicatorMenu] = useState(false);
@@ -176,14 +179,16 @@ export function TradingPage() {
 
     <div className="flex flex-col h-full overflow-hidden">
       {/* ── Mobile Account Bar (small screens only) ────── */}
-      <div className="md:hidden">
-        <MobileAccountBar
-          balance={account?.balance ?? 0}
-          equity={account?.equity ?? account?.balance ?? 0}
-          margin={account?.margin ?? 0}
-          pnl={positionPnl}
-        />
-      </div>
+      {!marketOnly && (
+        <div className="md:hidden">
+          <MobileAccountBar
+            balance={account?.balance ?? 0}
+            equity={account?.equity ?? account?.balance ?? 0}
+            margin={account?.margin ?? 0}
+            pnl={positionPnl}
+          />
+        </div>
+      )}
 
       {/* ── Top Toolbar ──────────────────────────────────── */}
       <ChartToolbar
@@ -257,14 +262,14 @@ export function TradingPage() {
               liveCandle={replayCandles ? undefined : liveCandle}
               pipDigits={pipDigits}
               symbolInfo={symbolInfo}
-              onModifyPosition={handleChartModifyPosition}
+              onModifyPosition={marketOnly ? undefined : handleChartModifyPosition}
               replayTradeEvents={replayTradeEvents}
               isReplaying={isReplaying}
               activePlugins={activePlugins}
               onTogglePlugin={handleTogglePlugin}
               accountEquity={account?.equity ?? account?.balance ?? 0}
               accountId={activeAccountId}
-              onQuickOrder={handleQuickOrder}
+              onQuickOrder={marketOnly ? undefined : handleQuickOrder}
               onClearDrawings={clearDrawings}
               onClearIndicators={handleClearIndicators}
             />
@@ -291,7 +296,7 @@ export function TradingPage() {
             positions={positions}
             orders={orders}
             accountId={activeAccountId}
-            onModifyPosition={setModifyingPosition}
+            onModifyPosition={marketOnly ? undefined : setModifyingPosition}
             onModifyOrder={setModifyingOrder}
             onSelectPositionSymbol={setSelectedSymbol}
             onSelectOrderSymbol={setSelectedSymbol}
@@ -425,6 +430,8 @@ export function TradingPage() {
                 setConfirmOrder({
                   ...(order as PlaceOrderInput),
                   accountId: activeAccountId!,
+                  // The mobile ticket has no leverage choice: the default.
+                  ...(marketOnly ? { details: leverageDetails(order.side, order.quantity, tick) } : {}),
                   _submit: () =>
                     submitOrderDirect({
                       ...order,

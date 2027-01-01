@@ -20,6 +20,8 @@ interface PositionRow {
   fundingSinceOpen?: number;
   marginMode?: "cross" | "isolated";
   leverage?: number;
+  /** Shown with the leverage when there is no margin mode. */
+  margin?: number;
 }
 
 export function PositionsTable({
@@ -41,7 +43,7 @@ export function PositionsTable({
   // Optional exchange detail: columns appear only when the adapter supplies it.
   const showLiq = positions.some((p) => p.liquidationPx !== undefined);
   const showFunding = positions.some((p) => p.fundingSinceOpen !== undefined);
-  const showMargin = positions.some((p) => p.marginMode !== undefined);
+  const showMargin = positions.some((p) => p.marginMode !== undefined || p.leverage !== undefined);
 
   if (positions.length === 0) {
     return (
@@ -126,8 +128,15 @@ export function PositionsTable({
             )}
             {showMargin && (
               <td className="capitalize" data-testid="margin-mode">
-                {p.marginMode ?? "--"}
-                {p.leverage ? ` ${p.leverage}x` : ""}
+                {p.marginMode ?? (p.leverage && p.margin !== undefined ? formatCurrency(p.margin) : "--")}
+                {p.leverage ? (
+                  <>
+                    {" "}
+                    <span className="inline-block rounded-sm border border-muted-foreground/60 px-1 font-mono text-[10px] lowercase leading-4">
+                      {p.leverage}x
+                    </span>
+                  </>
+                ) : null}
               </td>
             )}
             <td className="font-mono text-sell">

@@ -15,7 +15,8 @@ import { Terminal } from "./terminal/Terminal.tsx";
  * Which backend runs is chosen at build time:
  *  - `VITE_ADAPTER=hyperliquid`, or no `VITE_ADAPTER` with `VITE_HL_BUILDER_ADDRESS`
  *    set: the Hyperliquid broker (live markets, real wallet, real orders).
- *  - `VITE_ADAPTER=binance`: the live-market-data example from examples/binance-adapter.
+ *  - `VITE_ADAPTER=binance`: live market data from examples/binance-adapter, with the
+ *    user's trades stored by trading-auth (adapter/positions.ts).
  *  - `VITE_ADAPTER=okx`: the live-market-data example from examples/okx-adapter.
  *  - `VITE_ADAPTER=demo`, or nothing configured: the bundled demo data.
  *
@@ -38,7 +39,7 @@ function Loading() {
 /** The live examples, each loaded only when chosen. */
 const LIVE_EXAMPLES: Partial<Record<typeof choice, () => Promise<OpenChartsAdapter>>> = {
   binance: () =>
-    import("../examples/binance-adapter/binance-adapter.ts").then((m) => m.createBinancePaperAdapter()),
+    import("./adapter/positions.ts").then((m) => m.createPositionsAdapter()),
   okx: () => import("../examples/okx-adapter/okx-adapter.ts").then((m) => m.createOkxPaperAdapter()),
 };
 

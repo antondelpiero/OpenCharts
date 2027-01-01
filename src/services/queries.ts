@@ -235,7 +235,9 @@ export function useClosePosition() {
       accountId: string;
       quantity?: number;
     }) => api.closePosition(positionId, quantity),
-    onSuccess: (_data, { accountId }) => {
+    // Also after a failure: the position may have been closed elsewhere.
+    onSettled: (_data, _err, { accountId }) => {
+      qc.invalidateQueries({ queryKey: ["closedPositions", accountId] });
       qc.invalidateQueries({
         queryKey: queryKeys.trading.positions(accountId),
       });
@@ -249,7 +251,9 @@ export function useCloseAllPositions() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (accountId: string) => api.closeAllPositions(accountId),
-    onSuccess: (_data, accountId) => {
+    // Also after a failure: some may have been closed.
+    onSettled: (_data, _err, accountId) => {
+      qc.invalidateQueries({ queryKey: ["closedPositions", accountId] });
       qc.invalidateQueries({
         queryKey: queryKeys.trading.positions(accountId),
       });
